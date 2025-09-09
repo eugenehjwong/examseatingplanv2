@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Exam Seating Plan Generator</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 40px; }
+    h2 { margin-top: 40px; border-bottom: 2px solid #ccc; padding-bottom: 5px; }
+    label, input, textarea, button { margin: 10px 0; display: block; }
+    textarea { width: 100%; font-family: monospace; white-space: pre; }
+    .grid { margin-top: 20px; display: grid; gap: 10px; background-color: #f0f0f0; padding: 10px; border: 1px solid #ccc; }
+    .seat { background-color: #e0ffe0; border: 1px solid #aaa; padding: 8px; text-align: center; font-size: 14px; }
+  </style>
+</head>
+<body>
+
+<h2>🪑 Exam Hall Seating Plan Generator</h2>
+
+<form id="seatingForm">
+  <label for="rows">Number of Rows:</label>
+  <input type="number" id="rows" required min="1">
+
+  <label for="cols">Number of Columns:</label>
+  <input type="number" id="cols" required min="1">
+
+  <label for="students">
+    Student Names or IDs (one per line):<br>
+    Use <code>--</code> for a blank seat<br>
+    Use <code>---</code> to start a new column and restart snaking
+  </label>
+  <textarea id="students" rows="12" required></textarea>
+
+  <button type="submit">Generate Seating Plan</button>
+<button id="downloadBtn">Download CSV</button>
+</form>
+
+<div id="seatingGrid" class="grid"></div>
+
+<h3>📄 CSV Output (Spaced for Excel)</h3>
+<textarea id="csvOutput" rows="12" readonly></textarea>
+
+
+<script>
+let lastCSV = "";
+
+function getRowLabel(i) { return String.fromCharCode(65 + i); }
+
+document.getElementById('seatingForm').addEventListener('submit', function (e) {
+  e.preventDefault();
+  const rows = parseInt(document.getElementById('rows').value);
+  const cols = parseInt(document.getElementById('cols').value);
+  const lines = document.getElementById('students').value.trim().split('\n').map(l => l.trim()).filter(l => l);
+
+  const gridData = Array.from({ length: rows }, () => Array(cols).fill(""));
+  let col = 0, direction = true, rowOrder = [...Array(rows).keys()], rIdx = 0;
+
+  for (let i = 0; i < lines.length; i++) {
+    const entry = lines[i];
+    if (entry === "---") {
+      col++; if (col >= cols) break;
+      direction = true; rowOrder = [...Array(rows).keys()]; rIdx = 0; continue;
+    }
+    const student = entry === "--" ? "" : entry;
+    if (rIdx >= rows) {
+      col++; if (col >= cols) break;
+      direction = !direction;
+      rowOrder = direction ? [...Array(rows).keys()] : [...Array(rows).keys()].reverse(); rIdx = 0;
+    }
+    const row = rowOrder[rIdx];
+    gridData[row][col] = student;
+    rIdx++;
+  }
+
+  // Display grid
+  const grid = document.getElementById('seatingGrid');
+  grid.innerHTML = '';
+  grid.style.gridTemplateColumns = `repeat(${cols + 1}, auto)`;
+
+  // Column headers
+  grid.appendChild(document.createElement('div'));
+  for (let c = 0; c < cols; c++) {
+    const label = document.createElement('div');
+    label.className = 'seat';
+    label.style.backgroundColor = '#d0d0ff';
+    label.textContent = c + 1;
+    grid.appendChild(label);
+  }
+
+  // Rows
+  for (let r = 0; r < rows; r++) {
+    const rowLabel = document.createElement('div');
+    rowLabel.className = 'seat';
+    rowLabel.style.backgroundColor = '#d0d0ff';
+    rowLabel.textContent = getRowLabel(r);
+    grid.appendChild(rowLabel);
+
+    for (let c = 0; c < cols; c++) {
+      const seat = document.createElement('div');
+      seat.className = 'seat';
+      seat.textContent = gridData[r][c];
+      grid.appendChild(seat);
+    }
+  }
+
+  // CSV export
+  const csvRows = [];
+  const header = [""];
+  for (let c = 0; c < cols; c++) {
+    header.push(c + 1);
+    if (c !== cols - 1) header.push("");
+  }
+  csvRows.push(header.join(","));
+
+  for (let r = 0; r < rows; r++) {
+    const row = [getRowLabel(r)];
+    for (let c = 0; c < cols; c++) {
+      row.push(gridData[r][c]);
+      if (c !== cols - 1) row.push("");
+    }
+    csvRows.push(row.join(","));
+    if (r !== rows - 1) csvRows.push("");
+  }
+
+  lastCSV = csvRows.join("\n");
+  document.getElementById('csvOutput').value = lastCSV;
+});
+
+document.getElementById('downloadBtn').addEventListener('click', function () {
+  if (!lastCSV) {
+    alert("Please generate the seating plan first.");
+    return;
+  }
+  const blob = new Blob([lastCSV], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.setAttribute("href", url);
+  link.setAttribute("download", "seating_plan.csv");
+  link.click();
+  URL.revokeObjectURL(url);
+});
+</script>
+
+</body>
+</html>
